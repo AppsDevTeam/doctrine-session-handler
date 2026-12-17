@@ -153,6 +153,22 @@ final class HandlerTest extends TestCase
 		$this->assertSame('user|i:2;', $handler->read(self::ID));
 	}
 
+	public function testCreatedSessionIdHasTheDefaultFormatAndIsUnique(): void
+	{
+		$handler = $this->request();
+		$id = $handler->create_sid();
+
+		$this->assertMatchesRegularExpression('~^[0-9a-f]{32}$~', $id);
+		$this->assertNotSame($id, $handler->create_sid());
+		$this->assertFalse($handler->validateId($id));
+	}
+
+	/** PHP 8.6 warns on every load of a handler without it, PHP 9.0 requires it */
+	public function testHandlerImplementsSessionIdInterface(): void
+	{
+		$this->assertInstanceOf(\SessionIdInterface::class, $this->request());
+	}
+
 	public function testDestroyRemovesTheSession(): void
 	{
 		$this->request()->write(self::ID, 'user|i:1;');

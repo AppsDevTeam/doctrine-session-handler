@@ -20,7 +20,7 @@ use Doctrine\ORM\Query;
  * The session row loaded by validateId()/read() is remembered for the request, so the check,
  * the read and the write need a single SELECT.
  */
-class Handler implements \SessionHandlerInterface, \SessionUpdateTimestampHandlerInterface
+class Handler implements \SessionHandlerInterface, \SessionIdInterface, \SessionUpdateTimestampHandlerInterface
 {
 	/** Marks a base64 encoded (binary) payload, see encodeData() */
 	private const BINARY_PREFIX = 'b64:';
@@ -57,6 +57,18 @@ class Handler implements \SessionHandlerInterface, \SessionUpdateTimestampHandle
 		$this->em = $em;
 		$this->gcBatchSize = $gcBatchSize;
 		$this->gcMaxBatches = $gcMaxBatches;
+	}
+
+	/**
+	 * A new session ID in the same format as PHP's default: 32 hex characters, 128 random bits.
+	 *
+	 * PHP 8.6 warns when a SessionHandlerInterface class does not implement create_sid(), PHP 9.0
+	 * will require it. session_create_id() cannot be used here - for a user handler it calls
+	 * create_sid() again.
+	 */
+	public function create_sid(): string
+	{
+		return bin2hex(random_bytes(16));
 	}
 
 	/**
