@@ -119,7 +119,7 @@ session.gc_probability = 0
 ```
 
 ```bash
-# cron, e.g. every 10 minutes
+# cron, e.g. every 10 minutes (silent on success, -v prints the number of deleted sessions)
 php bin/console session:cleanup
 
 # options
