@@ -67,7 +67,8 @@ class CleanupCommand extends Command
 				: null,
 		);
 
-		$output->writeln(sprintf('<info>Deleted %d expired session(s).</info>', $deleted));
+		// cron mails any output, so a successful run stays silent unless -v is given
+		$output->writeln(sprintf('<info>Deleted %d expired session(s).</info>', $deleted), OutputInterface::VERBOSITY_VERBOSE);
 
 		return Command::SUCCESS;
 	}
