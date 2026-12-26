@@ -14,13 +14,15 @@ use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\Mapping\UnderscoreNamingStrategy;
 use Doctrine\ORM\ORMSetup;
 use Doctrine\ORM\Tools\SchemaTool;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
  * Every new Handler (and EntityManager) stands for a new request; the database is shared.
  *
  * Runs on in-memory SQLite; DATABASE_URL (e.g. mysql://root:secret@127.0.0.1/session_test) runs it
- * on another database - MySQL/MariaDB take a different path when a session is created.
+ * on another database - MySQL/MariaDB take a different path when a session is created, PostgreSQL
+ * cannot store NUL bytes in a text column.
  */
 final class HandlerTest extends TestCase
 {
@@ -36,7 +38,7 @@ final class HandlerTest extends TestCase
 		$config = $this->config();
 		$url = getenv('DATABASE_URL');
 		$params = $url
-			? (new DsnParser(['mysql' => 'pdo_mysql', 'mariadb' => 'pdo_mysql', 'sqlite' => 'pdo_sqlite']))->parse($url)
+			? (new DsnParser(['mysql' => 'pdo_mysql', 'mariadb' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql', 'sqlite' => 'pdo_sqlite']))->parse($url)
 			: ['driver' => 'pdo_sqlite', 'memory' => true];
 		$this->connection = DriverManager::getConnection($params, $config);
 		$em = new EntityManager($this->connection, $config);
@@ -151,6 +153,26 @@ final class HandlerTest extends TestCase
 
 		$this->assertTrue($handler->validateId(self::ID));
 		$this->assertSame('user|i:2;', $handler->read(self::ID));
+	}
+
+	#[DataProvider('payloads')]
+	public function testStoredDataAreReadBackUnchanged(string $data): void
+	{
+		$this->request()->write(self::ID, $data);
+		$this->assertSame($data, $this->request()->read(self::ID), 'inserted');
+
+		$this->request()->write(self::ID, $data . $data);
+		$this->assertSame($data . $data, $this->request()->read(self::ID), 'updated');
+	}
+
+	/** @return array<string, array{string}> */
+	public static function payloads(): array
+	{
+		return [
+			'text' => ['a|s:6:"žluť";'],
+			'object with a protected property (NUL bytes)' => ["a|O:1:\"A\":1:{s:4:\"\0*\0b\";i:1;}"],
+			'binary value' => ["a|s:3:\"\xFF\xFE\0\";"],
+		];
 	}
 
 	public function testCreatedSessionIdHasTheDefaultFormatAndIsUnique(): void
