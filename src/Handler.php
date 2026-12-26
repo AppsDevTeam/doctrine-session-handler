@@ -4,6 +4,7 @@ namespace ADT\DoctrineSessionHandler;
 
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Doctrine\DBAL\Platforms\AbstractMySQLPlatform;
+use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Query;
@@ -315,7 +316,11 @@ class Handler implements \SessionHandlerInterface, \SessionIdInterface, \Session
 	 * "Failed to decode session object. Session has been destroyed" until the session
 	 * expires - the whole application, not just the feature that wrote the value.
 	 *
-	 * Binary payloads are therefore stored base64 encoded, marked with a prefix that
+	 * PostgreSQL cannot store a NUL byte in a text column either: the value is silently
+	 * truncated at it. NUL is valid UTF-8 and common - PHP serializes the names of
+	 * protected and private properties with it, so any such object in the session has it.
+	 *
+	 * These payloads are therefore stored base64 encoded, marked with a prefix that
 	 * no session serializer can produce ("php" starts with a key followed by "|",
 	 * "php_serialize" with "a:"). Text payloads - the usual case - are left as they
 	 * are, so existing rows keep working and nothing grows by a third for nothing.
@@ -323,9 +328,10 @@ class Handler implements \SessionHandlerInterface, \SessionIdInterface, \Session
 	private function encodeData(string $data): string
 	{
 		// preg_match instead of mb_check_encoding so the package does not depend on ext-mbstring
-		return preg_match('//u', $data) === 1
-			? $data
-			: self::BINARY_PREFIX . base64_encode($data);
+		$storable = preg_match('//u', $data) === 1
+			&& !(str_contains($data, "\0") && $this->em->getConnection()->getDatabasePlatform() instanceof PostgreSQLPlatform);
+
+		return $storable ? $data : self::BINARY_PREFIX . base64_encode($data);
 	}
 
 	private function decodeData(string $data): string

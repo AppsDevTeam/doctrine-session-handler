@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         php: ['8.4', '8.6']
-        database: [sqlite, mysql, mariadb]
+        database: [sqlite, mysql, mariadb, postgresql]
         include:
           - database: sqlite
             database-url: ''
@@ -22,6 +22,8 @@ jobs:
             database-url: 'mysql://root:secret@127.0.0.1:3306/session_test?serverVersion=8.0'
           - database: mariadb
             database-url: 'mysql://root:secret@127.0.0.1:3307/session_test?serverVersion=11.4.0-MariaDB'
+          - database: postgresql
+            database-url: 'pgsql://postgres:secret@127.0.0.1:5432/session_test?serverVersion=18'
 
     services:
       mysql:
@@ -42,6 +44,15 @@ jobs:
         options: >-
           --health-cmd="healthcheck.sh --connect --innodb_initialized"
           --health-interval=5s --health-timeout=5s --health-retries=20
+      postgresql:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: secret
+          POSTGRES_DB: session_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -d session_test"
+          --health-interval=5s --health-timeout=5s --health-retries=20
 
     steps:
       - uses: actions/checkout@v4
@@ -49,7 +60,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: pdo_sqlite, pdo_mysql
+          extensions: pdo_sqlite, pdo_mysql, pdo_pgsql
           coverage: none
 
       - run: composer install --no-interaction --no-progress

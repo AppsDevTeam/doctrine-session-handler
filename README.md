@@ -152,7 +152,8 @@ composer test
 
 The tests run on in-memory SQLite. Set `DATABASE_URL` to run them on another database,
 for example MySQL or MariaDB, which use their own atomic `INSERT … ON DUPLICATE KEY UPDATE`
-when a session is created:
+when a session is created, or PostgreSQL (`pgsql://…`), which cannot store NUL bytes in a text
+column:
 
 ```
 DATABASE_URL='mysql://root:secret@127.0.0.1/session_test?serverVersion=8.0' composer test
